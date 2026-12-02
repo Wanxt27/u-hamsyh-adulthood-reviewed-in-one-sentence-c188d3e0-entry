@@ -1,7 +1,8 @@
 // Adulthood, Reviewed in One Sentence.
 // Writes one one-sentence product review of being an adult to /output/entry.txt
-// and checks it against the competition gate before and after the write.
-import { mkdirSync, writeFileSync } from "node:fs";
+// and checks it against the competition gate before and after the write,
+// verifying the bytes actually landed on disk by reading them back.
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const LINE =
@@ -17,10 +18,14 @@ function checkGate(text) {
     throw new Error("must keep the product-review thread");
   }
   if (!text.endsWith(".")) throw new Error("must end with a single period");
-  if (text.slice(0, -1).includes(".")) throw new Error("more than one sentence");
+  if (text.endsWith("..")) throw new Error("must end with a single period, not two");
+  const body = text.slice(0, -1);
+  if (/[.!?]/.test(body)) throw new Error("more than one sentence");
   const words = text.split(/\s+/).filter(Boolean);
-  if (words.length > 25) throw new Error("more than 25 words");
-  if (/https?:\/\//.test(text)) throw new Error("links are not allowed");
+  if (words.length < 1 || words.length > 25) throw new Error("word count out of range");
+  if (/https?:\/\//.test(text) || text.includes("www.")) {
+    throw new Error("links are not allowed");
+  }
 }
 
 checkGate(LINE);
@@ -30,5 +35,8 @@ mkdirSync(outDir, { recursive: true });
 const outPath = join(outDir, "entry.txt");
 writeFileSync(outPath, LINE, "utf8");
 
-checkGate(LINE);
+// Gate the bytes on disk, not just the string in memory.
+const written = readFileSync(outPath, "utf8");
+if (written !== LINE) throw new Error("written file does not match the entry");
+checkGate(written);
 console.log("wrote", outPath);
