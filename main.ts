@@ -2,16 +2,24 @@
 // Writes one one-sentence product review of being an adult to /output/entry.txt
 // and checks it against the competition gate before and after the write,
 // verifying the bytes actually landed on disk by reading them back.
+// Character counts use code points, the way the sealed scorer counts them,
+// so a multi-byte character can never slip the 160-character cap.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const LINE =
   "Two stars: arrived damaged, no manual, no returns \u2014 and somehow I keep reordering it every single morning.";
 
+function charCount(text) {
+  return [...text].length;
+}
+
 function checkGate(text) {
-  if (typeof text !== "string" || text.length === 0) throw new Error("empty entry");
+  if (typeof text !== "string" || charCount(text) === 0) throw new Error("empty entry");
   if (text.trim() !== text) throw new Error("leading or trailing whitespace");
-  if (text.length < 1 || text.length > 160) throw new Error("character count out of range");
+  if (charCount(text) < 1 || charCount(text) > 160) {
+    throw new Error("character count out of range");
+  }
   if (text.includes("\n") || text.includes("\r")) throw new Error("line break in entry");
   if (!text.startsWith("Two stars")) throw new Error("must open as a two-star review");
   if (!text.includes("no manual") || !text.includes("no returns")) {
